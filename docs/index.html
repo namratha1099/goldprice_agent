@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold price tracker (24K, India)</title>
+<style>
+  :root { --gold:#b8860b; --gold-soft:#f6ecd2; --ink:#2b2418; --muted:#7a6f5c; --down:#c0392b; --up:#2e7d32; --bg:#fffdf8; --line:#eadfc6; }
+  @media (prefers-color-scheme: dark) { :root { --gold:#e0b84a; --gold-soft:#3a3122; --ink:#f3ead7; --muted:#b5a88f; --bg:#1c1812; --line:#3d3426; --down:#ef7b6e; --up:#7ccf82; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:920px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 20px; }
+  .card { border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; background:color-mix(in srgb, var(--bg) 92%, var(--gold-soft)); }
+  .price { font-size:34px; font-weight:700; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .badge.down { background:color-mix(in srgb, var(--down) 15%, transparent); color:var(--down); }
+  .badge.flat { background:var(--gold-soft); color:var(--gold); }
+  .muted { color:var(--muted); font-size:13px; }
+  .tabs { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .tabs button { border:0; background:transparent; color:var(--ink); padding:8px 16px; font-size:14px; cursor:pointer; }
+  .tabs button.on { background:var(--gold); color:#fff; }
+  select { padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:14px; }
+  .chartbox { position:relative; height:380px; margin-top:14px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:14px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:17px; margin-top:2px; }
+  .empty { text-align:center; color:var(--muted); padding:60px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gold price tracker</h1>
+  <p class="sub">24K gold in India, ₹ per 10 grams. Updated daily by the gold price agent.</p>
+
+  <section class="card" id="today">
+    <div class="row">
+      <div>
+        <div class="muted" id="todayDate">Loading…</div>
+        <div class="price" id="todayPrice">—</div>
+      </div>
+      <span class="badge flat" id="status">—</span>
+    </div>
+    <div class="muted" id="prevLine" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div class="tabs" role="tablist">
+        <button data-view="days" class="on">Days</button>
+        <button data-view="months">Months</button>
+        <button data-view="years">Years</button>
+      </div>
+      <select id="range" aria-label="Range"></select>
+    </div>
+    <div class="chartbox"><canvas id="chart"></canvas><div class="empty" id="empty" hidden>No data for this view yet. It fills up as the agent runs each day.</div></div>
+    <div class="stats" id="stats"></div>
+    <p class="muted" style="margin:12px 0 0">Red dots = days the price was lower than the previous days checked by the agent. Prices are approximate market rates before GST and making charges.</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const RANGES = {
+  days:   [["30","Last 30 days"],["90","Last 90 days"],["365","Last 1 year"],["all","All"]],
+  months: [["12","Last 12 months"],["36","Last 3 years"],["120","Last 10 years"],["all","All"]],
+  years:  [["10","Last 10 years"],["all","All"]],
+};
+let daily = [], history = [], latest = null, view = "days", chart = null;
+
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+
+function parseCSV(text) {
+  const [head, ...lines] = text.trim().split(/\r?\n/);
+  const keys = head.split(",");
+  return lines.filter(Boolean).map(l => Object.fromEntries(l.split(",").map((v, i) => [keys[i], v])));
+}
+async function load(url, parse) {
+  try { const r = await fetch(url + "?t=" + Date.now()); return r.ok ? parse(await r.text()) : null; }
+  catch { return null; }
+}
+
+function monthly() {
+  const m = new Map(history.map(r => [r.month, +r.price]));
+  const sums = {};
+  daily.forEach(r => { const k = r.date.slice(0,7); (sums[k] ??= []).push(+r.price); });
+  Object.entries(sums).forEach(([k, a]) => m.set(k, a.reduce((x,y)=>x+y,0)/a.length));
+  return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([label, price]) => ({label, price}));
+}
+function yearly() {
+  const y = {};
+  monthly().forEach(r => { (y[r.label.slice(0,4)] ??= []).push(r.price); });
+  return Object.entries(y).sort().map(([label, a]) => ({label, price: a.reduce((x,z)=>x+z,0)/a.length}));
+}
+function dailyPoints() {
+  const n = latest?.compare_days || 3, mode = latest?.compare_mode || "all";
+  return daily.map((r, i) => {
+    const prev = daily.slice(Math.max(0, i - n), i).map(p => +p.price);
+    let drop = false;
+    if (prev.length === n) drop = mode === "avg" ? +r.price < prev.reduce((a,b)=>a+b,0)/n : +r.price < Math.min(...prev);
+    return { label: r.date, price: +r.price, drop };
+  });
+}
+
+function render() {
+  const sel = document.getElementById("range");
+  const pts = view === "days" ? dailyPoints() : view === "months" ? monthly() : yearly();
+  const r = sel.value;
+  const data = r === "all" ? pts : pts.slice(-Number(r));
+
+  document.getElementById("empty").hidden = data.length > 0;
+  document.getElementById("chart").style.display = data.length ? "" : "none";
+
+  const css = getComputedStyle(document.documentElement);
+  const gold = css.getPropertyValue("--gold").trim(), down = css.getPropertyValue("--down").trim();
+  const muted = css.getPropertyValue("--muted").trim(), line = css.getPropertyValue("--line").trim();
+
+  const ds = {
+    label: view === "days" ? "Daily price" : view === "months" ? "Monthly average" : "Yearly average",
+    data: data.map(d => d.price),
+    borderColor: gold, backgroundColor: gold + "22", fill: true, tension: .25, borderWidth: 2,
+    pointRadius: data.map(d => d.drop ? 5 : (data.length > 60 ? 0 : 2)),
+    pointBackgroundColor: data.map(d => d.drop ? down : gold),
+    pointBorderColor: data.map(d => d.drop ? down : gold),
+  };
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: { labels: data.map(d => d.label), datasets: [ds] },
+    options: {
+      maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: c => inr(c.parsed.y) + (data[c.dataIndex].drop ? "  (drop alert)" : "") } } },
+      scales: {
+        x: { ticks: { color: muted, maxTicksLimit: 8 }, grid: { color: line } },
+        y: { ticks: { color: muted, callback: v => inr(v) }, grid: { color: line } },
+      },
+    },
+  });
+
+  const stats = document.getElementById("stats");
+  if (!data.length) { stats.innerHTML = ""; return; }
+  const prices = data.map(d => d.price), first = prices[0], last = prices.at(-1);
+  const hi = Math.max(...prices), lo = Math.min(...prices), ch = (last - first) / first * 100;
+  stats.innerHTML = `
+    <div class="stat"><span class="muted">Latest</span><b>${inr(last)}</b></div>
+    <div class="stat"><span class="muted">High</span><b>${inr(hi)}</b></div>
+    <div class="stat"><span class="muted">Low</span><b>${inr(lo)}</b></div>
+    <div class="stat"><span class="muted">Change in range</span><b style="color:var(${ch < 0 ? "--down" : "--up"})">${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%</b></div>`;
+}
+
+function setView(v) {
+  view = v;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  const sel = document.getElementById("range");
+  sel.innerHTML = RANGES[v].map(([val, txt]) => `<option value="${val}">${txt}</option>`).join("");
+  render();
+}
+
+function renderToday() {
+  const src = latest || (daily.length ? { date: daily.at(-1).date, price: +daily.at(-1).price } : null);
+  if (!src) { document.getElementById("todayDate").textContent = "Waiting for the first run"; return; }
+  document.getElementById("todayDate").textContent = "Latest: " + src.date;
+  document.getElementById("todayPrice").textContent = inr(src.price);
+  const st = document.getElementById("status");
+  if (latest?.dropped) { st.className = "badge down"; st.textContent = `Lower than last ${latest.compare_days} days`; }
+  else { st.className = "badge flat"; st.textContent = latest ? "No drop alert today" : "—"; }
+  if (latest?.previous?.length)
+    document.getElementById("prevLine").textContent = "Previous days: " + latest.previous.map(p => `${p.date.slice(5)} ${inr(p.price)}`).join(" · ");
+}
+
+(async () => {
+  daily = (await load("data/gold.csv", parseCSV)) || [];
+  daily.sort((a, b) => a.date.localeCompare(b.date));
+  history = (await load("data/monthly_history.csv", parseCSV)) || [];
+  latest = await load("data/latest.json", JSON.parse);
+  renderToday();
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+  document.getElementById("range").onchange = render;
+  setView("days");
+})();
+</script>
+</body>
+</html>
