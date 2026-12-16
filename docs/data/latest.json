@@ -1,8 +1,8 @@
 {
   "date": "2026-12-16",
-  "price": 115675,
+  "price": 113758,
   "source": "gold-api.com + frankfurter.app",
-  "dropped": false,
+  "dropped": true,
   "compare_days": 3,
   "compare_mode": "all",
   "previous": [
@@ -19,5 +19,5 @@
       "price": 115056.0
     }
   ],
-  "updated_utc": "2026-12-16T01:27:48+00:00"
+  "updated_utc": "2026-12-16T16:14:45+00:00"
 }
