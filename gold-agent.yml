@@ -1,0 +1,62 @@
+name: Gold price agent
+
+on:
+  schedule:
+    - cron: "30 5 * * *"   # every day 05:30 UTC = 11:00 AM IST (change if you like)
+  workflow_dispatch:        # lets you press "Run workflow" by hand
+
+permissions:
+  contents: write           # needed to save the price history back to the repo
+
+concurrency:
+  group: gold-agent
+  cancel-in-progress: false
+
+jobs:
+  check-price:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Backfill monthly history (first run only)
+        if: hashFiles('docs/data/monthly_history.csv') == ''
+        run: python backfill.py || echo "Backfill failed - charts will fill up from daily data instead"
+        env:
+          INDIA_DUTY: ${{ vars.INDIA_DUTY }}
+
+      - name: Check today's gold price and notify
+        run: python agent.py
+        env:
+          COMPARE_DAYS: ${{ vars.COMPARE_DAYS }}
+          COMPARE_MODE: ${{ vars.COMPARE_MODE }}
+          ALERT_RULE: ${{ vars.ALERT_RULE }}
+          MIN_DROP_PCT: ${{ vars.MIN_DROP_PCT }}
+          INDIA_DUTY: ${{ vars.INDIA_DUTY }}
+          ALWAYS_NOTIFY: ${{ vars.ALWAYS_NOTIFY }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          GOLDAPI_KEY: ${{ secrets.GOLDAPI_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+
+      - name: Save price history
+        if: always()
+        run: |
+          git config user.name "gold-agent"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          git diff --cached --quiet && exit 0
+          git commit -m "Gold price $(date -u +%F)"
+          for attempt in 1 2 3; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push && exit 0
+            echo "Push attempt $attempt failed, retrying..."
+            sleep 5
+          done
+          exit 1

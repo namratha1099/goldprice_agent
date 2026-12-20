@@ -4,8 +4,10 @@
 Runs once a day (GitHub Actions). It:
   1. fetches today's 24K gold price in India (INR per 10 grams),
   2. saves it to docs/data/gold.csv (the dashboard reads this file),
-  3. sends you a notification if today's price is LOWER than the previous N days
-     (default N = 3).
+  3. sends you a notification when the price drops (rule set by ALERT_RULE).
+
+If a notification should have been sent but could not be, the run FAILS
+(red cross in GitHub) and the log says why, so problems are never silent.
 
 Only the Python standard library is used, so there is nothing to install.
 All settings come from environment variables (GitHub Secrets / Variables).
@@ -16,6 +18,7 @@ import json
 import os
 import smtplib
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -29,6 +32,14 @@ LATEST_JSON = DATA_DIR / "latest.json"
 TROY_OUNCE_GRAMS = 31.1034768
 IST = timezone(timedelta(hours=5, minutes=30))
 
+RULES = {
+    # rule name: how many previous days it needs
+    "below_prev_day": 1,   # lower than yesterday
+    "below_all": None,     # lower than EACH of the last COMPARE_DAYS days
+    "below_avg": None,     # lower than the AVERAGE of the last COMPARE_DAYS days
+}
+OLD_MODE_NAMES = {"all": "below_all", "avg": "below_avg", "prev": "below_prev_day"}
+
 
 def env(name, default=""):
     value = os.environ.get(name, "").strip()
@@ -37,7 +48,7 @@ def env(name, default=""):
 
 def get_json(url, headers=None):
     req = urllib.request.Request(
-        url, headers={"User-Agent": "gold-price-agent/1.0", **(headers or {})}
+        url, headers={"User-Agent": "gold-price-agent/1.1", **(headers or {})}
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.load(resp)
@@ -61,7 +72,6 @@ def fetch_price():
         data = get_json("https://www.goldapi.io/api/XAU/INR", {"x-access-token": key})
         return round(data["price_gram_24k"] * 10 * (1 + duty)), "goldapi.io"
 
-    # default: free, no sign-up
     usd_per_oz = float(get_json("https://api.gold-api.com/price/XAU")["price"])
     usd_inr = float(
         get_json("https://api.frankfurter.app/latest?from=USD&to=INR")["rates"]["INR"]
@@ -101,14 +111,22 @@ def inr(n):
     return "₹" + s
 
 
-def check_drop(today_price, previous, mode):
-    """previous = list of (date, price) for the N days before today."""
+def check_drop(today_price, previous, rule, min_drop_pct):
+    """Return (dropped, reference_price, drop_pct).
+
+    previous = list of (date, price) before today, oldest first.
+    """
     prices = [p for _, p in previous]
     if not prices:
-        return False
-    if mode == "avg":
-        return today_price < sum(prices) / len(prices)
-    return today_price < min(prices)  # "all": lower than every one of them
+        return False, None, 0.0
+    if rule == "below_prev_day":
+        ref = prices[-1]
+    elif rule == "below_avg":
+        ref = sum(prices) / len(prices)
+    else:  # below_all
+        ref = min(prices)
+    drop_pct = (ref - today_price) / ref * 100
+    return today_price < ref and drop_pct >= min_drop_pct, ref, drop_pct
 
 
 # ---------------------------------------------------------------- notifications
@@ -118,13 +136,17 @@ def notify_ntfy(title, body, link):
     if not topic:
         return None
     server = env("NTFY_SERVER", "https://ntfy.sh").rstrip("/")
-    headers = {"Title": title.encode("utf-8"), "Tags": "chart_with_downwards_trend"}
+    # JSON publishing handles ₹ and other non-English characters safely
+    payload = {"topic": topic, "title": title, "message": body,
+               "tags": ["chart_with_downwards_trend"], "priority": 4}
     if link:
-        headers["Click"] = link
+        payload["click"] = link
     req = urllib.request.Request(
-        f"{server}/{urllib.parse.quote(topic)}", data=body.encode("utf-8"), headers=headers
+        server, data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "gold-price-agent/1.1"},
     )
-    urllib.request.urlopen(req, timeout=30).read()
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        print(f"ntfy answered HTTP {resp.status} for topic of length {len(topic)}")
     return "ntfy"
 
 
@@ -156,67 +178,100 @@ def notify_email(title, body, link):
     return "email"
 
 
+def channel_report():
+    return {
+        "ntfy": bool(env("NTFY_TOPIC")),
+        "telegram": bool(env("TELEGRAM_BOT_TOKEN") and env("TELEGRAM_CHAT_ID")),
+        "email": bool(env("SMTP_USER") and env("SMTP_PASSWORD") and env("EMAIL_TO")),
+    }
+
+
 def send_all(title, body):
+    """Send on every configured channel. Returns list of errors (empty = OK)."""
     link = env("DASHBOARD_URL")
-    sent = []
+    sent, errors = [], []
     for fn in (notify_ntfy, notify_telegram, notify_email):
         try:
             channel = fn(title, body, link)
             if channel:
                 sent.append(channel)
+        except urllib.error.HTTPError as e:
+            errors.append(f"{fn.__name__}: HTTP {e.code} {e.read()[:200]!r}")
         except Exception as e:  # one failing channel must not stop the others
-            print(f"[warn] {fn.__name__} failed: {e}", file=sys.stderr)
-    print(f"Notification sent via: {', '.join(sent) or 'nothing configured'}")
-    return sent
+            errors.append(f"{fn.__name__}: {e}")
+    if not sent and not errors:
+        errors.append(
+            "No notification channel is configured. Add the NTFY_TOPIC secret "
+            "(Settings > Secrets and variables > Actions > Secrets tab)."
+        )
+    print(f"Notification sent via: {', '.join(sent) or 'NOTHING'}")
+    for e in errors:
+        print(f"[error] {e}", file=sys.stderr)
+    return errors
 
 
 # ---------------------------------------------------------------- main
 
 def main():
-    n_days = int(env("COMPARE_DAYS", "3"))
-    mode = env("COMPARE_MODE", "all")  # "all" or "avg"
+    rule = env("ALERT_RULE") or OLD_MODE_NAMES.get(env("COMPARE_MODE"), "below_all")
+    if rule not in RULES:
+        sys.exit(f"Unknown ALERT_RULE '{rule}'. Use one of: {', '.join(RULES)}")
+    n_days = RULES[rule] or int(env("COMPARE_DAYS", "3"))
+    min_drop_pct = float(env("MIN_DROP_PCT", "0"))
+    always = env("ALWAYS_NOTIFY").lower() in ("1", "true", "yes")
     today = env("GOLD_TEST_DATE") or datetime.now(IST).strftime("%Y-%m-%d")
+
+    print(f"Rule: {rule} | compare days: {n_days} | min drop: {min_drop_pct}% | "
+          f"always notify: {always}")
+    print("Channels configured: " + ", ".join(
+        f"{k}={'yes' if v else 'no'}" for k, v in channel_report().items()))
 
     price, source = fetch_price()
     print(f"{today}: 24K gold = {inr(price)} per 10 g (source: {source})")
 
     rows = [r for r in load_rows() if r["date"] != today]  # re-runs replace today
-    previous = [(r["date"], float(r["price"])) for r in sorted(rows, key=lambda r: r["date"]) if r["date"] < today][-n_days:]
+    previous = [(r["date"], float(r["price"]))
+                for r in sorted(rows, key=lambda r: r["date"]) if r["date"] < today][-n_days:]
     rows.append({"date": today, "price": price, "source": source})
     if env("GOLD_TEST_PRICE") and not env("GOLD_TEST_DATE"):
         print("(test price, not saved)")
     else:
         save_rows(rows)
 
-    dropped = len(previous) == n_days and check_drop(price, previous, mode)
-    high = max((p for _, p in previous), default=price)
-    change = price - high
+    enough = len(previous) == n_days
+    dropped, ref, drop_pct = check_drop(price, previous, rule, min_drop_pct) if enough else (False, None, 0.0)
 
     LATEST_JSON.write_text(json.dumps({
-        "date": today, "price": price, "source": source,
-        "dropped": dropped, "compare_days": n_days, "compare_mode": mode,
+        "date": today, "price": price, "source": source, "dropped": dropped,
+        "alert_rule": rule, "compare_days": n_days, "min_drop_pct": min_drop_pct,
         "previous": [{"date": d, "price": p} for d, p in previous],
         "updated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }, indent=2))
 
     prev_text = ", ".join(f"{d[5:]}: {inr(p)}" for d, p in previous)
+    rule_text = {
+        "below_prev_day": "lower than yesterday",
+        "below_all": f"lower than each of the last {n_days} days",
+        "below_avg": f"lower than the {n_days}-day average",
+    }[rule]
+
     if dropped:
-        pct = change / high * 100
         title = f"Gold price dropped: {inr(price)} / 10 g"
-        rule = "each of" if mode == "all" else "the average of"
-        body = (
-            f"24K gold today ({today}) is {inr(price)} per 10 g, lower than {rule} "
-            f"the last {n_days} days.\n"
-            f"Previous days: {prev_text}\n"
-            f"Change vs {n_days}-day high: {inr(abs(change))} down ({pct:.2f}%)."
-        )
-        print(body)
-        send_all(title, body)
+        body = (f"24K gold today ({today}) is {inr(price)} per 10 g, {rule_text}.\n"
+                f"Down {inr(ref - price)} ({drop_pct:.2f}%).\n"
+                f"Previous: {prev_text}")
+    elif always:
+        title = f"Gold today: {inr(price)} / 10 g"
+        body = (f"24K gold on {today}: {inr(price)} per 10 g. "
+                f"No drop alert ({rule_text} rule).\nPrevious: {prev_text or 'not enough data yet'}")
     else:
-        print(f"No drop alert (previous {n_days} days: {prev_text or 'not enough data yet'})")
-        if env("ALWAYS_NOTIFY") in ("1", "true", "yes"):
-            send_all(f"Gold today: {inr(price)} / 10 g",
-                     f"24K gold on {today}: {inr(price)} per 10 g. No drop vs last {n_days} days.")
+        print(f"No drop alert ({rule_text}). Previous: {prev_text or 'not enough data yet'}")
+        return
+
+    print(body)
+    errors = send_all(title, body)
+    if errors:
+        sys.exit("Price was saved, but the notification FAILED - see [error] lines above.")
 
 
 if __name__ == "__main__":
