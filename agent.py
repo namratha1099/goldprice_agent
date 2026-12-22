@@ -200,10 +200,8 @@ def send_all(title, body):
         except Exception as e:  # one failing channel must not stop the others
             errors.append(f"{fn.__name__}: {e}")
     if not sent and not errors:
-        errors.append(
-            "No notification channel is configured. Add the NTFY_TOPIC secret "
-            "(Settings > Secrets and variables > Actions > Secrets tab)."
-        )
+        print("No notification channel is set up, so nothing was sent "
+              "(this is fine if you only use the dashboard).")
     print(f"Notification sent via: {', '.join(sent) or 'NOTHING'}")
     for e in errors:
         print(f"[error] {e}", file=sys.stderr)
