@@ -3,7 +3,6 @@
 A free daily agent that:
 
 - checks the 24K gold price in India every morning,
-- **notifies you only when today's price is lower than the previous 3 days**,
 - keeps the full price history in this repo,
 - shows a dashboard with a **Days / Months / Years** chart.
 
@@ -15,35 +14,6 @@ GitHub Actions (daily, 11:00 AM IST)
                 └─ lower than last 3 days? ─► ntfy / Telegram / email
 GitHub Pages ─► docs/index.html  (chart reads docs/data/*.csv)
 ```
-
-## Setup (about 15 minutes)
-
-1. **Create a public GitHub repo** (e.g. `gold-price-agent`) and upload everything in this folder, including the hidden `.github` folder.
-   *Public repos get unlimited free Actions minutes and free Pages. Only gold prices are stored; your notification tokens stay secret (step 3).*
-2. **Allow the workflow to save data:** Settings → Actions → General → Workflow permissions → **Read and write permissions** → Save.
-3. **Pick a notification channel** (see below) and add its values under Settings → Secrets and variables → Actions → **Secrets**.
-4. **Turn on the dashboard:** Settings → Pages → Source: *Deploy from a branch* → Branch `main`, folder **/docs** → Save.
-   Your dashboard URL will be `https://<your-username>.github.io/<repo-name>/`.
-   Optionally add it as a **Variable** named `DASHBOARD_URL` so notifications link to it.
-5. **Test it:** Actions tab → *Gold price agent* → **Run workflow**. Open the run log to see today's price.
-   The first run also back-fills monthly history, so the Months/Years charts have data right away. Drop alerts begin once 3 days of prices are stored.
-
-## Notification options (all free)
-
-| Option | Best for | Secrets to add |
-|---|---|---|
-| **ntfy** (easiest) | Phone push notification, no account | `NTFY_TOPIC` |
-| **Telegram bot** | Reliable chat message on any device | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
-| **Email (Gmail)** | Inbox alert | `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_TO` |
-
-You can turn on more than one channel.
-
-**ntfy:** install the *ntfy* app (Android / iOS) → Subscribe to topic → enter a long random name such as `gold-surya-8k2p9xq7`. Use the same name as the `NTFY_TOPIC` secret. Anyone who knows the topic name can read it, so make it hard to guess.
-
-**Telegram:** in Telegram, message **@BotFather** → `/newbot` → copy the token (`TELEGRAM_BOT_TOKEN`). Send your new bot any message, then open
-`https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy `"chat":{"id": ...}` (`TELEGRAM_CHAT_ID`).
-
-**Gmail:** turn on 2-Step Verification → create an **App password** (Google Account → Security → App passwords). Use your Gmail address as `SMTP_USER`, the 16-character app password as `SMTP_PASSWORD`, and the address that should receive alerts as `EMAIL_TO`.
 
 ## Settings (optional, under Actions → **Variables**)
 
