@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-24",
-  "price": 115156,
+  "date": "2026-12-25",
+  "price": 115135,
   "source": "gold-api.com + frankfurter.app",
   "dropped": false,
   "alert_rule": "below_all",
@@ -8,17 +8,17 @@
   "min_drop_pct": 0.0,
   "previous": [
     {
-      "date": "2026-12-21",
-      "price": 114625.0
-    },
-    {
       "date": "2026-12-22",
       "price": 112690.0
     },
     {
       "date": "2026-12-23",
       "price": 113712.0
+    },
+    {
+      "date": "2026-12-24",
+      "price": 115156.0
     }
   ],
-  "updated_utc": "2026-12-24T12:43:27+00:00"
+  "updated_utc": "2026-12-25T12:30:45+00:00"
 }
