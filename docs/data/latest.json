@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "price": 115135,
   "source": "gold-api.com + frankfurter.app",
   "dropped": false,
@@ -8,17 +8,75 @@
   "min_drop_pct": 0.0,
   "previous": [
     {
-      "date": "2026-12-22",
-      "price": 112690.0
-    },
-    {
       "date": "2026-12-23",
       "price": 113712.0
     },
     {
       "date": "2026-12-24",
       "price": 115156.0
+    },
+    {
+      "date": "2026-12-25",
+      "price": 115135.0
     }
   ],
-  "updated_utc": "2026-12-25T12:30:45+00:00"
+  "cities": [
+    "Hyderabad",
+    "Vijayawada",
+    "Chennai",
+    "Bengaluru",
+    "Mumbai",
+    "Delhi"
+  ],
+  "city_prices": [
+    {
+      "price_24k": 127260,
+      "price_22k": 116650,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Hyderabad",
+      "ratio_to_national": 1.10531
+    },
+    {
+      "price_24k": 127260,
+      "price_22k": 116650,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Vijayawada",
+      "ratio_to_national": 1.10531
+    },
+    {
+      "price_24k": 127260,
+      "price_22k": 116650,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Chennai",
+      "ratio_to_national": 1.10531
+    },
+    {
+      "price_24k": 127260,
+      "price_22k": 116650,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Bengaluru",
+      "ratio_to_national": 1.10531
+    },
+    {
+      "price_24k": 127260,
+      "price_22k": 116650,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Mumbai",
+      "ratio_to_national": 1.10531
+    },
+    {
+      "price_24k": 127410,
+      "price_22k": 116800,
+      "source": "5paisa",
+      "date": "2026-12-26",
+      "city": "Delhi",
+      "ratio_to_national": 1.10661
+    }
+  ],
+  "updated_utc": "2026-12-26T06:02:20+00:00"
 }
