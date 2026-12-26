@@ -1,6 +1,6 @@
 // Lets the tracker open like an app and show the last loaded prices when offline.
 // Always tries the network first so you see the newest price.
-const CACHE = "gold-tracker-v1";
+const CACHE = "gold-tracker-v2";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

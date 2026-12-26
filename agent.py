@@ -236,6 +236,15 @@ def main():
     else:
         save_rows(rows)
 
+    city_rows, city_names = [], []
+    if env("SKIP_CITIES").lower() not in ("1", "true", "yes"):
+        print("City prices:")
+        try:
+            from city_prices import update_cities
+            city_rows, city_names = update_cities(today, price)
+        except Exception as e:  # city prices are extra; never let them stop the run
+            print(f"  [warn] city prices skipped: {e}", file=sys.stderr)
+
     enough = len(previous) == n_days
     dropped, ref, drop_pct = check_drop(price, previous, rule, min_drop_pct) if enough else (False, None, 0.0)
 
@@ -243,6 +252,8 @@ def main():
         "date": today, "price": price, "source": source, "dropped": dropped,
         "alert_rule": rule, "compare_days": n_days, "min_drop_pct": min_drop_pct,
         "previous": [{"date": d, "price": p} for d, p in previous],
+        "cities": city_names,
+        "city_prices": city_rows,
         "updated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }, indent=2))
 

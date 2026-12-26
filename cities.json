@@ -1,0 +1,12 @@
+{
+  "_help": "Cities shown in the dashboard dropdown. To add a city, copy a line and change name + slug. The slug is the last part of the city's address on 5paisa, e.g. https://www.5paisa.com/commodity-trading/gold/hyderabad -> hyderabad",
+  "source": "https://www.5paisa.com/commodity-trading/gold/{slug}",
+  "cities": [
+    { "name": "Hyderabad",  "slug": "hyderabad" },
+    { "name": "Vijayawada", "slug": "vijayawada" },
+    { "name": "Chennai",    "slug": "chennai" },
+    { "name": "Bengaluru",  "slug": "bangalore" },
+    { "name": "Mumbai",     "slug": "mumbai" },
+    { "name": "Delhi",      "slug": "delhi" }
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gold price tracker (24K, India)</title>
+<title>Gold price tracker (India)</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,33 +17,50 @@
   @media (prefers-color-scheme: dark) { :root { --gold:#e0b84a; --gold-soft:#3a3122; --ink:#f3ead7; --muted:#b5a88f; --bg:#1c1812; --line:#3d3426; --down:#ef7b6e; --up:#7ccf82; } }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width:920px; margin:0 auto; padding:24px 16px 40px; }
+  main { max-width:920px; margin:0 auto; padding:20px 16px 40px; }
   h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
-  .sub { color:var(--muted); font-size:14px; margin:0 0 20px; }
-  .card { border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; background:color-mix(in srgb, var(--bg) 92%, var(--gold-soft)); }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 16px; }
+  .card { border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; background:color-mix(in srgb, var(--bg) 92%, var(--gold-soft)); }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .controls label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); flex:1 1 150px; }
   .price { font-size:34px; font-weight:700; }
   .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
   .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
   .badge.down { background:color-mix(in srgb, var(--down) 15%, transparent); color:var(--down); }
+  .badge.up { background:color-mix(in srgb, var(--up) 15%, transparent); color:var(--up); }
   .badge.flat { background:var(--gold-soft); color:var(--gold); }
   .muted { color:var(--muted); font-size:13px; }
   .tabs { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
   .tabs button { border:0; background:transparent; color:var(--ink); padding:8px 16px; font-size:14px; cursor:pointer; }
   .tabs button.on { background:var(--gold); color:#fff; }
-  select { padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:14px; }
-  .chartbox { position:relative; height:380px; margin-top:14px; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:14px; }
+  select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:15px; }
+  .tabs + select { width:auto; }
+  .chartbox { position:relative; height:360px; margin-top:14px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-top:14px; }
   .stat { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
   .stat b { display:block; font-size:17px; margin-top:2px; }
   .empty { text-align:center; color:var(--muted); padding:60px 0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.sel td { font-weight:600; }
+  tr[data-city] { cursor:pointer; }
+  .est { color:var(--muted); font-size:11px; }
+  h2 { font-size:16px; font-weight:600; margin:0 0 8px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Gold price tracker</h1>
-  <p class="sub">24K gold in India, ₹ per 10 grams. Updated daily by the gold price agent.</p>
+  <p class="sub">Daily gold prices in India, ₹ per 10 grams, updated every morning.</p>
 
-  <section class="card" id="today">
+  <div class="controls">
+    <label>Location<select id="loc"></select></label>
+    <label>Purity<select id="purity"><option value="24">24K (99.9%)</option><option value="22">22K (jewellery)</option></select></label>
+  </div>
+
+  <section class="card">
     <div class="row">
       <div>
         <div class="muted" id="todayDate">Loading…</div>
@@ -51,7 +68,7 @@
       </div>
       <span class="badge flat" id="status">—</span>
     </div>
-    <div class="muted" id="prevLine" style="margin-top:8px"></div>
+    <div class="muted" id="todayNote" style="margin-top:8px"></div>
   </section>
 
   <section class="card">
@@ -65,20 +82,35 @@
     </div>
     <div class="chartbox"><canvas id="chart"></canvas><div class="empty" id="empty" hidden>No data for this view yet. It fills up as the agent runs each day.</div></div>
     <div class="stats" id="stats"></div>
-    <p class="muted" style="margin:12px 0 0">Red dots = days the price was lower than the previous days checked by the agent. Prices are approximate market rates before GST and making charges.</p>
+    <p class="muted" style="margin:12px 0 0">Red dots mark days the price dropped. Prices are before GST (3%) and making charges.</p>
+  </section>
+
+  <section class="card" id="cityCard" hidden>
+    <h2>All cities today</h2>
+    <table>
+      <thead><tr><th>City</th><th>24K</th><th>22K</th><th>vs yesterday</th></tr></thead>
+      <tbody id="cityTable"></tbody>
+    </table>
+    <p class="muted" style="margin:10px 0 0">Tap a city to see its chart. City rates come from public city rate pages; "est." means the page couldn't be read that day and the price was estimated.</p>
   </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
+const NATIONAL = "__national__";
 const RANGES = {
   days:   [["30","Last 30 days"],["90","Last 90 days"],["365","Last 1 year"],["all","All"]],
   months: [["12","Last 12 months"],["36","Last 3 years"],["120","Last 10 years"],["all","All"]],
   years:  [["10","Last 10 years"],["all","All"]],
 };
-let daily = [], history = [], latest = null, view = "days", chart = null;
+const K22 = 22 / 24;
+let daily = [], history = [], cityRows = [], latest = null, view = "days", chart = null;
 
 const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
 
 function parseCSV(text) {
   const [head, ...lines] = text.trim().split(/\r?\n/);
@@ -90,10 +122,46 @@ async function load(url, parse) {
   catch { return null; }
 }
 
+const loc = () => document.getElementById("loc").value;
+const purity = () => document.getElementById("purity").value;
+
+/* Daily series for the selected location + purity: [{date, price, est}] */
+function series() {
+  if (loc() === NATIONAL) {
+    const f = purity() === "22" ? K22 : 1;
+    return daily.map(r => ({ date: r.date, price: +r.price * f, est: purity() === "22" }));
+  }
+  const key = purity() === "22" ? "price_22k" : "price_24k";
+  return cityRows.filter(r => r.city === loc())
+    .map(r => ({ date: r.date, price: +r[key], est: r.source === "estimate" }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function ruleInfo() {
+  const rule = latest?.alert_rule || ({all:"below_all", avg:"below_avg", prev:"below_prev_day"})[latest?.compare_mode] || "below_prev_day";
+  const n = rule === "below_prev_day" ? 1 : (latest?.compare_days || 3);
+  return { rule, n, minPct: latest?.min_drop_pct || 0 };
+}
+function isDrop(prices, i) {
+  const { rule, n, minPct } = ruleInfo();
+  const prev = prices.slice(Math.max(0, i - n), i);
+  if (prev.length < n) return false;
+  const ref = rule === "below_avg" ? prev.reduce((a,b)=>a+b,0)/n : rule === "below_prev_day" ? prev[n-1] : Math.min(...prev);
+  return prices[i] < ref && (ref - prices[i]) / ref * 100 >= minPct;
+}
+
+function dailyPoints() {
+  const s = series(), prices = s.map(p => p.price);
+  return s.map((p, i) => ({ label: p.date, price: p.price, drop: isDrop(prices, i) }));
+}
 function monthly() {
-  const m = new Map(history.map(r => [r.month, +r.price]));
+  const m = new Map();
+  if (loc() === NATIONAL) {
+    const f = purity() === "22" ? K22 : 1;
+    history.forEach(r => m.set(r.month, +r.price * f));
+  }
   const sums = {};
-  daily.forEach(r => { const k = r.date.slice(0,7); (sums[k] ??= []).push(+r.price); });
+  series().forEach(p => { (sums[p.date.slice(0,7)] ??= []).push(p.price); });
   Object.entries(sums).forEach(([k, a]) => m.set(k, a.reduce((x,y)=>x+y,0)/a.length));
   return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([label, price]) => ({label, price}));
 }
@@ -102,49 +170,30 @@ function yearly() {
   monthly().forEach(r => { (y[r.label.slice(0,4)] ??= []).push(r.price); });
   return Object.entries(y).sort().map(([label, a]) => ({label, price: a.reduce((x,z)=>x+z,0)/a.length}));
 }
-function dailyPoints() {
-  const rule = latest?.alert_rule || ({all:"below_all", avg:"below_avg", prev:"below_prev_day"})[latest?.compare_mode] || "below_all";
-  const n = rule === "below_prev_day" ? 1 : (latest?.compare_days || 3);
-  const minPct = latest?.min_drop_pct || 0;
-  return daily.map((r, i) => {
-    const prev = daily.slice(Math.max(0, i - n), i).map(p => +p.price);
-    let drop = false;
-    if (prev.length === n) {
-      const ref = rule === "below_avg" ? prev.reduce((a,b)=>a+b,0)/n : rule === "below_prev_day" ? prev[n-1] : Math.min(...prev);
-      drop = +r.price < ref && (ref - r.price) / ref * 100 >= minPct;
-    }
-    return { label: r.date, price: +r.price, drop };
-  });
-}
-function render() {
-  const sel = document.getElementById("range");
-  const pts = view === "days" ? dailyPoints() : view === "months" ? monthly() : yearly();
-  const r = sel.value;
-  const data = r === "all" ? pts : pts.slice(-Number(r));
 
+function renderChart() {
+  const pts = view === "days" ? dailyPoints() : view === "months" ? monthly() : yearly();
+  const r = document.getElementById("range").value;
+  const data = r === "all" ? pts : pts.slice(-Number(r));
   document.getElementById("empty").hidden = data.length > 0;
   document.getElementById("chart").style.display = data.length ? "" : "none";
 
   const css = getComputedStyle(document.documentElement);
   const gold = css.getPropertyValue("--gold").trim(), down = css.getPropertyValue("--down").trim();
   const muted = css.getPropertyValue("--muted").trim(), line = css.getPropertyValue("--line").trim();
-
-  const ds = {
-    label: view === "days" ? "Daily price" : view === "months" ? "Monthly average" : "Yearly average",
-    data: data.map(d => d.price),
-    borderColor: gold, backgroundColor: gold + "22", fill: true, tension: .25, borderWidth: 2,
-    pointRadius: data.map(d => d.drop ? 5 : (data.length > 60 ? 0 : 2)),
-    pointBackgroundColor: data.map(d => d.drop ? down : gold),
-    pointBorderColor: data.map(d => d.drop ? down : gold),
-  };
   if (chart) chart.destroy();
   chart = new Chart(document.getElementById("chart"), {
     type: "line",
-    data: { labels: data.map(d => d.label), datasets: [ds] },
+    data: { labels: data.map(d => d.label), datasets: [{
+      data: data.map(d => d.price), borderColor: gold, backgroundColor: gold + "22", fill: true, tension: .25, borderWidth: 2,
+      pointRadius: data.map(d => d.drop ? 5 : (data.length > 60 ? 0 : 2)),
+      pointBackgroundColor: data.map(d => d.drop ? down : gold),
+      pointBorderColor: data.map(d => d.drop ? down : gold),
+    }]},
     options: {
       maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
       plugins: { legend: { display: false },
-        tooltip: { callbacks: { label: c => inr(c.parsed.y) + (data[c.dataIndex].drop ? "  (drop alert)" : "") } } },
+        tooltip: { callbacks: { label: c => inr(c.parsed.y) + (data[c.dataIndex].drop ? "  (drop)" : "") } } },
       scales: {
         x: { ticks: { color: muted, maxTicksLimit: 8 }, grid: { color: line } },
         y: { ticks: { color: muted, callback: v => inr(v) }, grid: { color: line } },
@@ -155,43 +204,95 @@ function render() {
   const stats = document.getElementById("stats");
   if (!data.length) { stats.innerHTML = ""; return; }
   const prices = data.map(d => d.price), first = prices[0], last = prices.at(-1);
-  const hi = Math.max(...prices), lo = Math.min(...prices), ch = (last - first) / first * 100;
+  const ch = (last - first) / first * 100;
   stats.innerHTML = `
     <div class="stat"><span class="muted">Latest</span><b>${inr(last)}</b></div>
-    <div class="stat"><span class="muted">High</span><b>${inr(hi)}</b></div>
-    <div class="stat"><span class="muted">Low</span><b>${inr(lo)}</b></div>
+    <div class="stat"><span class="muted">High</span><b>${inr(Math.max(...prices))}</b></div>
+    <div class="stat"><span class="muted">Low</span><b>${inr(Math.min(...prices))}</b></div>
     <div class="stat"><span class="muted">Change in range</span><b style="color:var(${ch < 0 ? "--down" : "--up"})">${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%</b></div>`;
+}
+
+function renderToday() {
+  const s = series();
+  const name = loc() === NATIONAL ? "India (national estimate)" : loc();
+  const dateEl = document.getElementById("todayDate"), priceEl = document.getElementById("todayPrice");
+  const st = document.getElementById("status"), note = document.getElementById("todayNote");
+  if (!s.length) {
+    dateEl.textContent = `${name} · ${purity()}K`; priceEl.textContent = "—";
+    st.className = "badge flat"; st.textContent = "No data yet";
+    note.textContent = "City prices start appearing after the next daily run.";
+    return;
+  }
+  const last = s.at(-1), prev = s.at(-2);
+  dateEl.textContent = `${name} · ${purity()}K · ${last.date}`;
+  priceEl.textContent = inr(last.price);
+  const prices = s.map(p => p.price);
+  if (isDrop(prices, prices.length - 1)) {
+    const { rule, n } = ruleInfo();
+    st.className = "badge down"; st.textContent = rule === "below_prev_day" ? "Lower than yesterday" : `Lower than last ${n} days`;
+  } else if (prev && last.price > prev.price) { st.className = "badge up"; st.textContent = "Higher than yesterday"; }
+  else { st.className = "badge flat"; st.textContent = prev ? "Same as yesterday" : "First day"; }
+  const parts = [];
+  if (prev) { const d = last.price - prev.price; parts.push(`${d < 0 ? "Down" : d > 0 ? "Up" : "No change"} ${d ? inr(Math.abs(d)) + ` (${(d / prev.price * 100).toFixed(2)}%)` : ""} vs ${prev.date}`); }
+  if (last.est) parts.push(loc() === NATIONAL ? "22K worked out from 24K" : "Estimated: the city page couldn't be read today");
+  if (loc() === NATIONAL) parts.push("Based on the international price; local city rates are usually higher");
+  note.textContent = parts.join(" · ");
+}
+
+function renderCities() {
+  const card = document.getElementById("cityCard"), body = document.getElementById("cityTable");
+  if (!cityRows.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const dates = [...new Set(cityRows.map(r => r.date))].sort();
+  const today = dates.at(-1), yday = dates.at(-2);
+  const names = latest?.cities?.length ? latest.cities : [...new Set(cityRows.map(r => r.city))];
+  const key = purity() === "22" ? "price_22k" : "price_24k";
+  body.innerHTML = names.map(n => {
+    const t = cityRows.find(r => r.city === n && r.date === today);
+    if (!t) return `<tr data-city="${n}"><td>${n}</td><td colspan="3" class="muted">no data today</td></tr>`;
+    const y = yday && cityRows.find(r => r.city === n && r.date === yday);
+    let chg = "—";
+    if (y) { const d = +t[key] - +y[key]; chg = `<span style="color:var(${d < 0 ? "--down" : d > 0 ? "--up" : "--muted"})">${d > 0 ? "+" : d < 0 ? "−" : ""}${d ? inr(Math.abs(d)) : "0"}</span>`; }
+    const est = t.source === "estimate" ? ' <span class="est">est.</span>' : "";
+    return `<tr data-city="${n}" class="${n === loc() ? "sel" : ""}"><td>${n}${est}</td><td>${inr(+t.price_24k)}</td><td>${inr(+t.price_22k)}</td><td>${chg}</td></tr>`;
+  }).join("");
+  body.querySelectorAll("tr[data-city]").forEach(tr => tr.onclick = () => {
+    document.getElementById("loc").value = tr.dataset.city; onChange(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 }
 
 function setView(v) {
   view = v;
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  const sel = document.getElementById("range");
-  sel.innerHTML = RANGES[v].map(([val, txt]) => `<option value="${val}">${txt}</option>`).join("");
-  render();
+  document.getElementById("range").innerHTML = RANGES[v].map(([val, txt]) => `<option value="${val}">${txt}</option>`).join("");
+  renderChart();
+}
+function onChange() {
+  store.set("gold.loc", loc()); store.set("gold.purity", purity());
+  renderToday(); renderChart(); renderCities();
 }
 
-function renderToday() {
-  const src = latest || (daily.length ? { date: daily.at(-1).date, price: +daily.at(-1).price } : null);
-  if (!src) { document.getElementById("todayDate").textContent = "Waiting for the first run"; return; }
-  document.getElementById("todayDate").textContent = "Latest: " + src.date;
-  document.getElementById("todayPrice").textContent = inr(src.price);
-  const st = document.getElementById("status");
-  if (latest?.dropped) { st.className = "badge down"; st.textContent = latest.alert_rule === "below_prev_day" ? "Lower than yesterday" : `Lower than last ${latest.compare_days} days`; }
-  else { st.className = "badge flat"; st.textContent = latest ? "No drop alert today" : "—"; }
-  if (latest?.previous?.length)
-    document.getElementById("prevLine").textContent = "Previous days: " + latest.previous.map(p => `${p.date.slice(5)} ${inr(p.price)}`).join(" · ");
+function fillLocations() {
+  const names = latest?.cities?.length ? latest.cities : [...new Set(cityRows.map(r => r.city))];
+  const sel = document.getElementById("loc");
+  sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join("") +
+    `<option value="${NATIONAL}">India (national estimate)</option>`;
+  const saved = store.get("gold.loc");
+  sel.value = [...sel.options].some(o => o.value === saved) ? saved : (names[0] || NATIONAL);
+  const p = store.get("gold.purity"); if (p === "22" || p === "24") document.getElementById("purity").value = p;
 }
 
 (async () => {
-  daily = (await load("data/gold.csv", parseCSV)) || [];
-  daily.sort((a, b) => a.date.localeCompare(b.date));
+  daily = ((await load("data/gold.csv", parseCSV)) || []).sort((a, b) => a.date.localeCompare(b.date));
   history = (await load("data/monthly_history.csv", parseCSV)) || [];
+  cityRows = (await load("data/cities.csv", parseCSV)) || [];
   latest = await load("data/latest.json", JSON.parse);
-  renderToday();
+  fillLocations();
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
-  document.getElementById("range").onchange = render;
-  setView("days");
+  document.getElementById("range").onchange = renderChart;
+  document.getElementById("loc").onchange = onChange;
+  document.getElementById("purity").onchange = onChange;
+  renderToday(); renderCities(); setView("days");
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
