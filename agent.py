@@ -4,7 +4,12 @@
 Runs once a day (GitHub Actions). It:
   1. fetches today's 24K gold price in India (INR per 10 grams),
   2. saves it to docs/data/gold.csv (the dashboard reads this file),
-  3. sends you a notification when the price drops (rule set by ALERT_RULE).
+  3. saves city prices to docs/data/cities.csv,
+  4. emails you when 24K gold in an ALERT_CITIES city is lower than on ANY ONE
+     of the previous CITY_ALERT_DAYS days. If Gmail secrets are not set, it
+     opens a GitHub issue instead, and GitHub emails the repo owner.
+
+ALERT_RULE only controls the national "dropped" flag shown on the dashboard.
 
 If a notification should have been sent but could not be, the run FAILS
 (red cross in GitHub) and the log says why, so problems are never silent.
@@ -131,6 +136,47 @@ def check_drop(today_price, previous, rule, min_drop_pct):
 
 # ---------------------------------------------------------------- notifications
 
+def check_city_drops(rows, today, cities, n_days):
+    """Return one dict per city whose 24K price today is below any previous day.
+
+    Looks at the n_days calendar days before today. Estimated prices are
+    ignored, so a guess can never trigger (or hide) an alert.
+    """
+    start = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=n_days)).strftime("%Y-%m-%d")
+    alerts = []
+    for city in cities:
+        real = {r["date"]: int(r["price_24k"]) for r in rows
+                if r["city"].lower() == city.lower() and r["source"] != "estimate"}
+        if today not in real:
+            print(f"{city}: no real price today, so no alert check")
+            continue
+        price = real[today]
+        previous = [(d, real[d]) for d in sorted(real) if start <= d < today]
+        higher = [(d, p) for d, p in previous if p > price]
+        print(f"{city}: {inr(price)} today | previous: "
+              + (", ".join(f"{d[5:]}: {inr(p)}" for d, p in previous) or "no data")
+              + f" | {'DROP' if higher else 'no drop'}")
+        if higher:
+            alerts.append({"city": city, "price": price, "higher": higher})
+    return alerts
+
+
+def notify_github_issue(title, body, link):
+    """Fallback email without any password: GitHub emails the @mentioned owner."""
+    token, repo = env("GITHUB_TOKEN"), env("GITHUB_REPOSITORY")
+    if not (token and repo) or channel_report()["email"]:
+        return None
+    text = f"@{repo.split('/')[0]}\n\n{body}" + (f"\n\nDashboard: {link}" if link else "")
+    req = urllib.request.Request(
+        f"{env('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/issues",
+        data=json.dumps({"title": title, "body": text}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                 "User-Agent": "gold-price-agent/1.1"},
+    )
+    urllib.request.urlopen(req, timeout=30).read()
+    return "GitHub issue email"
+
+
 def notify_ntfy(title, body, link):
     topic = env("NTFY_TOPIC")
     if not topic:
@@ -190,7 +236,7 @@ def send_all(title, body):
     """Send on every configured channel. Returns list of errors (empty = OK)."""
     link = env("DASHBOARD_URL")
     sent, errors = [], []
-    for fn in (notify_ntfy, notify_telegram, notify_email):
+    for fn in (notify_ntfy, notify_telegram, notify_email, notify_github_issue):
         try:
             channel = fn(title, body, link)
             if channel:
@@ -257,24 +303,26 @@ def main():
         "updated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }, indent=2))
 
-    prev_text = ", ".join(f"{d[5:]}: {inr(p)}" for d, p in previous)
-    rule_text = {
-        "below_prev_day": "lower than yesterday",
-        "below_all": f"lower than each of the last {n_days} days",
-        "below_avg": f"lower than the {n_days}-day average",
-    }[rule]
+    cities = [c.strip() for c in env("ALERT_CITIES", "Hyderabad,Vijayawada").split(",") if c.strip()]
+    city_days = int(env("CITY_ALERT_DAYS", "3"))
+    print(f"City alert: lower than any one of the previous {city_days} days")
+    from city_prices import load_rows as load_city_rows
+    alerts = check_city_drops(load_city_rows(), today, cities, city_days)
 
-    if dropped:
-        title = f"Gold price dropped: {inr(price)} / 10 g"
-        body = (f"24K gold today ({today}) is {inr(price)} per 10 g, {rule_text}.\n"
-                f"Down {inr(ref - price)} ({drop_pct:.2f}%).\n"
-                f"Previous: {prev_text}")
+    if alerts:
+        title = "Gold price dropped: " + ", ".join(f"{a['city']} {inr(a['price'])}" for a in alerts)
+        body = "\n\n".join(
+            f"{a['city']}: 24K gold is {inr(a['price'])} per 10 g today ({today}). Lower than:\n"
+            + "\n".join(f"- {d}: {inr(p)} (down {inr(p - a['price'])}, {(p - a['price']) / p * 100:.2f}%)"
+                        for d, p in a["higher"])
+            for a in alerts)
     elif always:
-        title = f"Gold today: {inr(price)} / 10 g"
-        body = (f"24K gold on {today}: {inr(price)} per 10 g. "
-                f"No drop alert ({rule_text} rule).\nPrevious: {prev_text or 'not enough data yet'}")
+        title = f"Gold price today ({today}): no drop"
+        body = "\n".join(f"{r['city']}: 24K {inr(int(r['price_24k']))} per 10 g"
+                         for r in city_rows if r["city"].lower() in [c.lower() for c in cities]
+                         ) or "No city prices could be read today."
     else:
-        print(f"No drop alert ({rule_text}). Previous: {prev_text or 'not enough data yet'}")
+        print("No city drop, so no email.")
         return
 
     print(body)

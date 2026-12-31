@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: gold-agent
@@ -33,6 +34,11 @@ jobs:
         env:
           COMPARE_DAYS: ${{ vars.COMPARE_DAYS }}
           COMPARE_MODE: ${{ vars.COMPARE_MODE }}
+          ALERT_RULE: ${{ vars.ALERT_RULE }}
+          MIN_DROP_PCT: ${{ vars.MIN_DROP_PCT }}
+          ALERT_CITIES: ${{ vars.ALERT_CITIES }}
+          CITY_ALERT_DAYS: ${{ vars.CITY_ALERT_DAYS }}
+          GITHUB_TOKEN: ${{ github.token }}
           INDIA_DUTY: ${{ vars.INDIA_DUTY }}
           ALWAYS_NOTIFY: ${{ vars.ALWAYS_NOTIFY }}
           DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
@@ -45,6 +51,7 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
 
       - name: Save price history
+        if: ${{ !cancelled() }}   # save even if the email failed
         run: |
           git config user.name "gold-agent"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
