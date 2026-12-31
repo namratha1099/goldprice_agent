@@ -1,23 +1,15 @@
 {
-  "date": "2026-12-31",
-  "price": 113427,
+  "date": "2027-01-01",
+  "price": 113892,
   "source": "gold-api.com + frankfurter.app",
   "dropped": false,
-  "alert_rule": "below_all",
-  "compare_days": 3,
+  "alert_rule": "below_prev_day",
+  "compare_days": 1,
   "min_drop_pct": 0.0,
   "previous": [
     {
-      "date": "2026-12-28",
-      "price": 113520.0
-    },
-    {
-      "date": "2026-12-29",
-      "price": 114448.0
-    },
-    {
-      "date": "2026-12-30",
-      "price": 112538.0
+      "date": "2026-12-31",
+      "price": 113427.0
     }
   ],
   "cities": [
@@ -33,50 +25,50 @@
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Hyderabad",
-      "ratio_to_national": 1.11085
+      "ratio_to_national": 1.10631
     },
     {
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Vijayawada",
-      "ratio_to_national": 1.11085
+      "ratio_to_national": 1.10631
     },
     {
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Chennai",
-      "ratio_to_national": 1.11085
+      "ratio_to_national": 1.10631
     },
     {
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Bengaluru",
-      "ratio_to_national": 1.11085
+      "ratio_to_national": 1.10631
     },
     {
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Mumbai",
-      "ratio_to_national": 1.11085
+      "ratio_to_national": 1.10631
     },
     {
       "price_24k": 126150,
       "price_22k": 115650,
       "source": "5paisa",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "city": "Delhi",
-      "ratio_to_national": 1.11217
+      "ratio_to_national": 1.10763
     }
   ],
-  "updated_utc": "2026-12-31T13:23:05+00:00"
+  "updated_utc": "2026-12-31T21:04:29+00:00"
 }
