@@ -3,16 +3,16 @@
 A free daily agent that:
 
 - checks the 24K gold price in India every morning,
-- **notifies you only when today's price is lower than the previous 3 days**,
+- **emails you only when the Hyderabad or Vijayawada price is lower than the previous day**,
 - keeps the full price history in this repo,
 - shows a dashboard with a **Days / Months / Years** chart.
 
 Everything runs on GitHub's free tier: GitHub Actions does the daily run, the repo stores the data, and GitHub Pages hosts the dashboard. There are no servers, databases, paid APIs or API keys.
 
 ```
-GitHub Actions (daily, 11:00 AM IST)
+GitHub Actions (daily, 11:20 AM IST)
    └─ agent.py ─ fetch price ─► docs/data/gold.csv (history)
-                └─ lower than last 3 days? ─► ntfy / Telegram / email
+                └─ city price lower than previous day? ─► ntfy / Telegram / email
 GitHub Pages ─► docs/index.html  (chart reads docs/data/*.csv)
 ```
 
@@ -26,7 +26,7 @@ GitHub Pages ─► docs/index.html  (chart reads docs/data/*.csv)
    Your dashboard URL will be `https://<your-username>.github.io/<repo-name>/`.
    Optionally add it as a **Variable** named `DASHBOARD_URL` so notifications link to it.
 5. **Test it:** Actions tab → *Gold price agent* → **Run workflow**. Open the run log to see today's price.
-   The first run also back-fills monthly history, so the Months/Years charts have data right away. Drop alerts begin once 3 days of prices are stored.
+   The first run also back-fills monthly history, so the Months/Years charts have data right away. Drop alerts begin on the second day.
 
 ## Notification options (all free)
 
@@ -55,7 +55,7 @@ You can turn on more than one channel.
 | `INDIA_DUTY` | `0.06` | Import duty added to the international price (check the current rate) |
 | `DASHBOARD_URL` | — | Link included in notifications |
 
-To change the time, edit the `cron` line in `.github/workflows/gold-agent.yml`. It uses UTC: `30 5 * * *` is 11:00 AM IST.
+To change the time, edit `RUN_AT_IST` in `.github/workflows/gold-agent.yml`. If you move it by more than an hour or two, shift the `cron` hours (UTC) by the same amount.
 
 ## How the price is calculated
 

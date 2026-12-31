@@ -2,7 +2,9 @@ name: Gold price agent
 
 on:
   schedule:
-    - cron: "30 5 * * *"   # every day 05:30 UTC = 11:00 AM IST
+    # The check happens at 11:20 AM IST (RUN_AT_IST below). GitHub starts runs
+    # hours late, so several are scheduled and schedule_gate.py picks one.
+    - cron: "17 17,19,21,23,1,3,5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -10,7 +12,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: gold-agent
+  group: gold-agent-${{ github.event_name }}   # a waiting run must not block manual runs
   cancel-in-progress: false
 
 jobs:
@@ -18,18 +20,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # newest data, not the data from when the run was queued
 
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
+      - name: Wait for 11:20 AM IST (scheduled runs only)
+        id: gate
+        if: github.event_name == 'schedule'
+        run: |
+          python schedule_gate.py
+          git pull --ff-only origin "${GITHUB_REF_NAME}"
+        env:
+          RUN_AT_IST: "11:20"
+
       - name: Backfill monthly history (first run only)
-        if: hashFiles('docs/data/monthly_history.csv') == ''
+        if: steps.gate.outputs.go != 'false' && hashFiles('docs/data/monthly_history.csv') == ''
         run: python backfill.py || echo "Backfill failed - charts will fill up from daily data instead"
         env:
           INDIA_DUTY: ${{ vars.INDIA_DUTY }}
 
       - name: Check today's gold price and notify
+        if: steps.gate.outputs.go != 'false'
         run: python agent.py
         env:
           COMPARE_DAYS: ${{ vars.COMPARE_DAYS }}
@@ -51,7 +65,7 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
 
       - name: Save price history
-        if: ${{ !cancelled() }}   # save even if the email failed
+        if: ${{ !cancelled() && steps.gate.outputs.go != 'false' }}   # save even if the email failed
         run: |
           git config user.name "gold-agent"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

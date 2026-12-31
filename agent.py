@@ -6,7 +6,7 @@ Runs once a day (GitHub Actions). It:
   2. saves it to docs/data/gold.csv (the dashboard reads this file),
   3. saves city prices to docs/data/cities.csv,
   4. emails you when 24K gold in an ALERT_CITIES city is lower than on ANY ONE
-     of the previous CITY_ALERT_DAYS days. If Gmail secrets are not set, it
+     of the previous CITY_ALERT_DAYS days (default 1 = the previous day). If Gmail secrets are not set, it
      opens a GitHub issue instead, and GitHub emails the repo owner.
 
 ALERT_RULE only controls the national "dropped" flag shown on the dashboard.
@@ -304,8 +304,9 @@ def main():
     }, indent=2))
 
     cities = [c.strip() for c in env("ALERT_CITIES", "Hyderabad,Vijayawada").split(",") if c.strip()]
-    city_days = int(env("CITY_ALERT_DAYS", "3"))
-    print(f"City alert: lower than any one of the previous {city_days} days")
+    city_days = int(env("CITY_ALERT_DAYS", "1"))
+    print("City alert: lower than " + ("the previous day" if city_days == 1
+                                       else f"any one of the previous {city_days} days"))
     from city_prices import load_rows as load_city_rows
     alerts = check_city_drops(load_city_rows(), today, cities, city_days)
 
