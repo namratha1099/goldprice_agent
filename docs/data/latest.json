@@ -1,6 +1,6 @@
 {
   "date": "2027-01-01",
-  "price": 113892,
+  "price": 114036,
   "source": "gold-api.com + frankfurter.app",
   "dropped": false,
   "alert_rule": "below_prev_day",
@@ -27,7 +27,7 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Hyderabad",
-      "ratio_to_national": 1.10631
+      "ratio_to_national": 1.10491
     },
     {
       "price_24k": 126000,
@@ -35,7 +35,7 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Vijayawada",
-      "ratio_to_national": 1.10631
+      "ratio_to_national": 1.10491
     },
     {
       "price_24k": 126000,
@@ -43,7 +43,7 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Chennai",
-      "ratio_to_national": 1.10631
+      "ratio_to_national": 1.10491
     },
     {
       "price_24k": 126000,
@@ -51,7 +51,7 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Bengaluru",
-      "ratio_to_national": 1.10631
+      "ratio_to_national": 1.10491
     },
     {
       "price_24k": 126000,
@@ -59,7 +59,7 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Mumbai",
-      "ratio_to_national": 1.10631
+      "ratio_to_national": 1.10491
     },
     {
       "price_24k": 126150,
@@ -67,8 +67,8 @@
       "source": "5paisa",
       "date": "2027-01-01",
       "city": "Delhi",
-      "ratio_to_national": 1.10763
+      "ratio_to_national": 1.10623
     }
   ],
-  "updated_utc": "2026-12-31T21:04:29+00:00"
+  "updated_utc": "2027-01-01T11:16:00+00:00"
 }
