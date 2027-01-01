@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MAX_WAIT = timedelta(hours=3)
+MAX_WAIT = timedelta(hours=5, minutes=30)  # GitHub stops jobs after 6 hours
 LATEST_JSON = Path(__file__).resolve().parent / "docs" / "data" / "latest.json"
 
 
