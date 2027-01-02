@@ -1,5 +1,5 @@
 {
-  "date": "2027-01-01",
+  "date": "2027-01-02",
   "price": 114036,
   "source": "gold-api.com + frankfurter.app",
   "dropped": false,
@@ -8,8 +8,8 @@
   "min_drop_pct": 0.0,
   "previous": [
     {
-      "date": "2026-12-31",
-      "price": 113427.0
+      "date": "2027-01-01",
+      "price": 114036.0
     }
   ],
   "cities": [
@@ -22,53 +22,53 @@
   ],
   "city_prices": [
     {
-      "price_24k": 126000,
-      "price_22k": 115500,
+      "price_24k": 125840,
+      "price_22k": 115350,
       "source": "5paisa",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "city": "Hyderabad",
-      "ratio_to_national": 1.10491
+      "ratio_to_national": 1.10351
     },
     {
-      "price_24k": 126000,
-      "price_22k": 115500,
+      "price_24k": 125840,
+      "price_22k": 115350,
       "source": "5paisa",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "city": "Vijayawada",
-      "ratio_to_national": 1.10491
+      "ratio_to_national": 1.10351
     },
     {
-      "price_24k": 126000,
-      "price_22k": 115500,
+      "price_24k": 125840,
+      "price_22k": 115350,
       "source": "5paisa",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "city": "Chennai",
-      "ratio_to_national": 1.10491
+      "ratio_to_national": 1.10351
     },
     {
-      "price_24k": 126000,
-      "price_22k": 115500,
+      "price_24k": 125840,
+      "price_22k": 115350,
       "source": "5paisa",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "city": "Bengaluru",
-      "ratio_to_national": 1.10491
+      "ratio_to_national": 1.10351
+    },
+    {
+      "price_24k": 125840,
+      "price_22k": 115350,
+      "source": "5paisa",
+      "date": "2027-01-02",
+      "city": "Mumbai",
+      "ratio_to_national": 1.10351
     },
     {
       "price_24k": 126000,
       "price_22k": 115500,
       "source": "5paisa",
-      "date": "2027-01-01",
-      "city": "Mumbai",
-      "ratio_to_national": 1.10491
-    },
-    {
-      "price_24k": 126150,
-      "price_22k": 115650,
-      "source": "5paisa",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "city": "Delhi",
-      "ratio_to_national": 1.10623
+      "ratio_to_national": 1.10491
     }
   ],
-  "updated_utc": "2027-01-01T11:16:00+00:00"
+  "updated_utc": "2027-01-02T05:50:09+00:00"
 }
